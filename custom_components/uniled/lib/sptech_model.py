@@ -269,14 +269,22 @@ class SPTechModel(SPTechFX):
             "unknown1.1": data[1],
             ATTR_UL_INFO_FIRMWARE: fw,
         }
+        # Stored by name, as offered by the fetch_*_list methods and looked
+        # up again by the fetch_*_code methods.
         if len(data) > 11:
-            status[ATTR_UL_ONOFF_EFFECT] = data[11]
+            status[ATTR_UL_ONOFF_EFFECT] = self.str_if_key_in(
+                data[11], self.DICTOF_ONOFF_EFFECTS, UNILED_UNKNOWN
+            )
         if len(data) > 12:
-            status[ATTR_UL_ONOFF_SPEED] = data[12]
+            status[ATTR_UL_ONOFF_SPEED] = self.str_if_key_in(
+                data[12], self.DICTOF_ONOFF_SPEEDS, UNILED_UNKNOWN
+            )
         if len(data) >= 15:
             status[ATTR_UL_ONOFF_PIXELS] = int.from_bytes(data[13:15], byteorder="big")
         if len(data) > 16:
-            status[ATTR_UL_ON_POWER] = data[16]
+            status[ATTR_UL_ON_POWER] = self.str_if_key_in(
+                data[16], self.DICTOF_ON_POWER_STATES, UNILED_UNKNOWN
+            )
 
         device.master.status.replace(status)
 
@@ -796,9 +804,9 @@ class SPTechModel(SPTechFX):
     ) -> bytearray | None:
         """Build on power restore message(s)"""
         if isinstance(value, str):
-            mode = self.int_if_str_in(
-                value, self.DICTOF_ON_POWER_STATES, channel.status.on_power
-            )
+            mode = self.int_if_str_in(value, self.DICTOF_ON_POWER_STATES)
+            if mode is None:
+                return None
         elif (mode := int(value)) not in self.DICTOF_ON_POWER_STATES:
             return None
         return self.__encoder(device, self.cmd.ON_POWER, bytearray([mode]))
