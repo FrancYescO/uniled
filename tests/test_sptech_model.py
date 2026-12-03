@@ -11,23 +11,32 @@ sys.modules["custom_components.uniled"] = package
 
 from custom_components.uniled.lib.channel import UniledChannel  # noqa: E402
 from custom_components.uniled.lib.const import (  # noqa: E402
+    ATTR_HA_BRIGHTNESS,
     ATTR_HA_COLOR_MODE,
+    ATTR_HA_RGBW_COLOR,
     ATTR_HA_SUPPORTED_COLOR_MODES,
+    ATTR_UL_COEXISTENCE,
     COLOR_MODE_BRIGHTNESS,
     COLOR_MODE_RGB,
 )
 from custom_components.uniled.lib.net.sp53x_54xe import SP5XXE  # noqa: E402
-from custom_components.uniled.lib.sptech_conf import CFG_82, CFG_86  # noqa: E402
+from custom_components.uniled.lib.sptech_conf import (  # noqa: E402
+    CFG_82,
+    CFG_86,
+    CFG_88,
+)
 from custom_components.uniled.lib.sptech_model import SPTechModel  # noqa: E402
 
 
-def _decode_static_status(config) -> UniledChannel:
+def _decode_static_status(config, coexistence: bool = False) -> UniledChannel:
     """Decode a representative static-mode status for a light config."""
     # Chip ordering is unrelated to color-mode decoding and is implemented by
     # the transport model mixed into SPTechModel on real devices.
     config.order = None
     channel = UniledChannel(0)
     channel.context = config
+    if coexistence:
+        channel.set(ATTR_UL_COEXISTENCE, True)
     device = SimpleNamespace(name="SP630E", master=channel)
     mode = (
         SPTechModel.MODE_STATIC_COLOR
@@ -83,6 +92,14 @@ def test_spi_single_color_static_mode_advertises_brightness() -> None:
 
     assert channel.get(ATTR_HA_SUPPORTED_COLOR_MODES) == {COLOR_MODE_BRIGHTNESS}
     assert channel.get(ATTR_HA_COLOR_MODE) == COLOR_MODE_BRIGHTNESS
+
+
+def test_spi_rgbw_static_mode_with_coexistence_decodes_rgbw() -> None:
+    """SPI RGBW with coexistence must decode static color as an RGBW tuple."""
+    channel = _decode_static_status(CFG_88(), coexistence=True)
+
+    assert channel.get(ATTR_HA_RGBW_COLOR) == (255, 0, 0, 96)
+    assert channel.get(ATTR_HA_BRIGHTNESS) == 128
 
 
 def test_sp541e_network_model_signature() -> None:
