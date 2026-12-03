@@ -467,7 +467,7 @@ class SPTechModel(SPTechFX):
                 elif cfg.hue and cfg.white and coexistence:
                     device.master.set(
                         ATTR_HA_RGBW_COLOR,
-                        static_color + (level_white),
+                        static_color + (level_white,),
                         # (data[37], data[38], data[39], level_white),
                     )
                 elif cfg.hue or cfg.cct or cfg.white:
