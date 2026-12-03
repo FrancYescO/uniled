@@ -266,10 +266,16 @@ class SPTechModel(SPTechFX):
                 "unknown1.0": data[0],
                 "unknown1.1": data[1],
                 ATTR_UL_INFO_FIRMWARE: data[2:10].decode("utf-8"),
-                ATTR_UL_ONOFF_EFFECT: data[11],
-                ATTR_UL_ONOFF_SPEED: data[12],
+                ATTR_UL_ONOFF_EFFECT: self.str_if_key_in(
+                    data[11], self.DICTOF_ONOFF_EFFECTS, UNILED_UNKNOWN
+                ),
+                ATTR_UL_ONOFF_SPEED: self.str_if_key_in(
+                    data[12], self.DICTOF_ONOFF_SPEEDS, UNILED_UNKNOWN
+                ),
                 ATTR_UL_ONOFF_PIXELS: int.from_bytes(data[13:15], byteorder="big"),
-                ATTR_UL_ON_POWER: data[16],
+                ATTR_UL_ON_POWER: self.str_if_key_in(
+                    data[16], self.DICTOF_ON_POWER_STATES, UNILED_UNKNOWN
+                ),
             }
         )
 
@@ -447,7 +453,7 @@ class SPTechModel(SPTechFX):
                     elif cfg.hue and cfg.white and coexistence:
                         device.master.set(
                             ATTR_HA_RGBW_COLOR,
-                            static_color + (level_white),
+                            static_color + (level_white,),
                             # (data[37], data[38], data[39], level_white),
                         )
                     elif cfg.hue or cfg.cct or cfg.white:
@@ -769,9 +775,9 @@ class SPTechModel(SPTechFX):
     ) -> bytearray | None:
         """Build on power restore message(s)"""
         if isinstance(value, str):
-            mode = self.int_if_str_in(
-                value, self.DICTOF_ON_POWER_STATES, channel.status.on_power
-            )
+            mode = self.int_if_str_in(value, self.DICTOF_ON_POWER_STATES)
+            if mode is None:
+                return None
         elif (mode := int(value)) not in self.DICTOF_ON_POWER_STATES:
             return None
         return self.__encoder(device, self.cmd.ON_POWER, bytearray([mode]))
