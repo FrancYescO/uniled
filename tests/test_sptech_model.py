@@ -16,9 +16,14 @@ from custom_components.uniled.lib.const import (  # noqa: E402
     ATTR_HA_RGBW_COLOR,
     ATTR_HA_SUPPORTED_COLOR_MODES,
     ATTR_UL_COEXISTENCE,
+    ATTR_UL_INFO_FIRMWARE,
+    ATTR_UL_IP_ADDRESS,
+    ATTR_UL_POWER,
+    ATTR_UL_WIFI_SSID,
     COLOR_MODE_BRIGHTNESS,
     COLOR_MODE_RGB,
 )
+from custom_components.uniled.lib.features import LightTypeFeature  # noqa: E402
 from custom_components.uniled.lib.net.sp53x_54xe import SP5XXE  # noqa: E402
 from custom_components.uniled.lib.sptech_conf import (  # noqa: E402
     CFG_82,
@@ -139,3 +144,73 @@ def test_sp54ae_network_model_signature() -> None:
         and model.MODE_CUSTOM_GRADIENT in config.effects
         for config in model.configs.values()
     )
+
+
+def test_sp531e_network_model_signature() -> None:
+    """SP531E (0x4F) resolves to its single-color PWM configuration over NET."""
+    net_model = SP5XXE().match_model_code(0x4F)
+    named_net_model = SP5XXE().match_model_name("SP531E")
+
+    assert net_model is not None
+    assert named_net_model is not None
+    assert net_model.model_name == "SP531E"
+    assert named_net_model.model_code == 0x4F
+    assert set(net_model.configs) == {0x01}
+    assert net_model.match_light_type_config(0x01) is net_model.configs[0x01]
+    assert net_model.configs[0x01].name == "1 CH PWM - Single Color"
+
+
+def test_sp531e_v3_0_11_status_decode(caplog) -> None:
+    """Captured V3.0.11 SP531E (0x4F) network payload decodes cleanly without LightTypeFeature."""
+    model = SP5XXE().match_model_code(0x4F)
+    assert model is not None
+
+    channel = UniledChannel(0)
+    device = SimpleNamespace(name="SP531E", master=channel)
+
+    chunk_1 = bytes.fromhex("002056332e302e313120010303003c0001")
+    chunk_3 = bytes.fromhex(
+        "010100010078020101ff31ff0000ffff0a3c011000ff0000ffff010e06ff0000"
+        "0600ff00060000ff000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000010400ff00005556d5"
+        "00aa0000ffffd5002b03040104020403"
+    )
+    chunk_4 = bytes.fromhex("00000000000000")
+    ssid = b"TestSSID"
+    ip = b"192.0.2.10"
+    chunk_6 = (
+        b"\x00\x02"
+        + bytes([len(ssid)])
+        + ssid
+        + bytes([len(ip)])
+        + ip
+        + b"\x00\x00"
+    )
+    chunk_7 = bytes.fromhex("00")
+    chunk_10 = bytes.fromhex(
+        "01002056332e302e31312004010303003c078000000000000000"
+    )
+
+    payload = bytearray([0x01])
+    for ctype, cdata in (
+        (1, chunk_1),
+        (3, chunk_3),
+        (4, chunk_4),
+        (6, chunk_6),
+        (7, chunk_7),
+        (10, chunk_10),
+    ):
+        payload.append(ctype)
+        payload.extend(len(cdata).to_bytes(2, "big"))
+        payload.extend(cdata)
+
+    assert model.decode_response_payload(device, bytearray(), bytearray(), payload) is True
+    assert "Exception decoding" not in caplog.text
+    assert channel.get(ATTR_UL_INFO_FIRMWARE) == "V3.0.11 "
+    assert channel.get(ATTR_UL_POWER) is True
+    assert channel.get(ATTR_HA_BRIGHTNESS) == 0x31
+    assert channel.get(ATTR_HA_COLOR_MODE) == COLOR_MODE_BRIGHTNESS
+    assert channel.get(ATTR_HA_SUPPORTED_COLOR_MODES) == {COLOR_MODE_BRIGHTNESS}
+    assert channel.get(ATTR_UL_WIFI_SSID) == "TestSSID"
+    assert channel.get(ATTR_UL_IP_ADDRESS) == "192.0.2.10"
+    assert not any(isinstance(f, LightTypeFeature) for f in channel.features)
