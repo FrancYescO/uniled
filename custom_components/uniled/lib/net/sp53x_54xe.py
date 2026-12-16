@@ -179,11 +179,11 @@ class SP5XXE(UniledProxy):
         code = {0x57: "SP539E", 0x64: "SP549E"}
         conf = {0x08: SP5XXE_88()}
 
-    class SP541E(SPTechSig):
-        """SP541E."""
+    class SP531E_SP541E(SPTechSig):
+        """SP531E & SP541E."""
 
         info = "PWM Mono (Music) Controller"
-        code = {0x5C: "SP541E"}
+        code = {0x4F: "SP531E", 0x5C: "SP541E"}
         conf = {0x01: SP5XXE_81()}
 
     class SP54AE(SPTechSig):
@@ -195,10 +195,10 @@ class SP5XXE(UniledProxy):
 
     MODEL_SIGNATURE_LIST: Final = [
         SP530E,
+        SP531E_SP541E,
         SP537E,
         SP538E_SP548E,
         SP539E_SP549E,
-        SP541E,
         SP54AE,
     ]
 
