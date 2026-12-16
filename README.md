@@ -15,6 +15,8 @@
 
 ### 📱BanlanX
   - **SP601E** / **SP602E** / **SP608E** - Multi Channel SPI RGB Controllers
+  - **SP661E** - Single Color PWM Controller (power, brightness, effects and speed)
+  - **SP662E** - PWM CCT Controller
   - **SP611E** - SPI RGB Controller
   - **SP613E** - PWM RGB Controller
   - **SP614E** - PWM RGBW Controller
@@ -33,7 +35,8 @@
   - **SP537E** / **SP637E** / **SP647E** / **SP657E** - SPI CCT Controllers
   - **SP538E** / **SP548E** / **SP638E** / **SP648E** / **SP658E** - SPI RGB Controllers
   - **SP539E** / **SP549E** / **SP639E** / **SP649E** / **SP659E** - SPI RGBW Controllers
-  - **SP63AE** / **SP64AE** / **SP65AE** - SPI RGBCCT Controllers
+  - **SP531E** / **SP541E** - PWM Single Color (Mono) WiFi Controllers
+  - **SP54AE** / **SP63AE** / **SP64AE** / **SP65AE** - SPI RGBCCT Controllers
   - **SP63BE** / **SP64BE** - SPI RGB+1CH PWM Controllers
   - **SP63CE** / **SP64CE** - SPI RGB+2CH PWM Controllers
 
@@ -67,6 +70,25 @@ After installing HACS, visit the HACS _Integrations_ pane and add `https://githu
 6. Restart Home Assistant
 7. In the HA UI go to "Settings" -> "Devices & Services" -> "Integrations" click "+" and search for "Universal Light Controller"
 
+### Experimental Player audio spectrum
+
+Compatible BanlanX v2 music controllers can render a host-generated,
+16-band audio spectrum while their audio input is set to **Player** and a
+sound-reactive effect is selected. Call the `uniled.send_audio_spectrum`
+action repeatedly at approximately 10 Hz:
+
+```yaml
+action: uniled.send_audio_spectrum
+target:
+  entity_id: light.your_uniled_controller
+data:
+  audio_spectrum: [0, 4, 12, 30, 64, 96, 128, 180, 220, 180, 128, 96, 64, 30, 12, 4]
+```
+
+The action accepts between one and sixteen byte values ordered from low to
+high frequency. Missing bands are padded with zeroes. The audio capture and
+frequency analysis must be performed by the calling application.
+
 ### ✍️ Adding Devices and Model Identification Issues
 
 UniLED does it's best to identify the exact model through a number of different mechanisms, however
@@ -76,6 +98,12 @@ model then attempt adding the device into Home Assistant. If it still fails, ena
 output to assist with further invetigation.
 
 ## 🪲 Debugging
+
+SPTech controllers (including SP637E) retain their light controls when firmware
+reports an unrecognized effect ID. The effect is shown as `Unknown`; static
+brightness and color temperature remain available without changing effects in
+the BanlanX app. Include debug logs when reporting an unknown effect so its
+capabilities can be identified.
 
 To debug the integration, add the following to your `configuration.yaml`
 
