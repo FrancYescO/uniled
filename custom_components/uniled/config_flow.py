@@ -540,7 +540,7 @@ class UniledConfigFlowHandler(UniledMeshHandler, flow.ConfigFlow, domain=DOMAIN)
         device = self._discovered_device
         mac_address = device[ATTR_UL_MAC_ADDRESS]
         assert mac_address is not None
-        mac = dr.format_mac(mac_address)
+        mac = dr.format_mac(mac_address).upper()
         self.host = device[ATTR_UL_IP_ADDRESS]
 
         if device[ATTR_UL_MODEL_CODE] is None:
@@ -558,7 +558,7 @@ class UniledConfigFlowHandler(UniledMeshHandler, flow.ConfigFlow, domain=DOMAIN)
             _LOGGER.debug("Probe found: %s", device)
 
             mac_address = device[ATTR_UL_MAC_ADDRESS]
-            mac = dr.format_mac(mac_address)
+            mac = dr.format_mac(mac_address).upper()
             self._discovered_device = device
 
         await self.async_set_unique_id(mac)
@@ -573,7 +573,7 @@ class UniledConfigFlowHandler(UniledMeshHandler, flow.ConfigFlow, domain=DOMAIN)
                 continue
 
             # We don't (currently) support multhomed devices
-            if entry.unique_id != mac:
+            if entry.unique_id.upper() != mac:
                 _LOGGER.warning("MAC Address mismatch %s != %s", mac, entry.unique_id)
                 raise AbortFlow("mac_mismatch")
 
@@ -735,15 +735,18 @@ class UniledConfigFlowHandler(UniledMeshHandler, flow.ConfigFlow, domain=DOMAIN)
         if discovery := self._discovery_ble_info:
             self._discovered_ble_devices[discovery.address] = discovery
         else:
-            current_addresses = self._async_current_ids()
+            current_ids = self._async_current_ids()
+            current_addresses = {uid.upper() for uid in current_ids if uid}
+            network_addresses = set()
 
             for discovery in await async_discover_devices(
                 self.hass, UNILED_DISCOVERY_SCAN_TIMEOUT
             ):
                 mac_address = discovery[ATTR_UL_MAC_ADDRESS]
-                mac = dr.format_mac(mac_address)
-                if mac_address in current_addresses or mac in current_addresses:
+                mac = dr.format_mac(mac_address).upper()
+                if mac in current_addresses:
                     continue
+                network_addresses.add(mac)
                 self._discovered_net_devices[mac_address] = discovery
 
             for discovery in async_discovered_service_info(self.hass):
@@ -757,15 +760,15 @@ class UniledConfigFlowHandler(UniledMeshHandler, flow.ConfigFlow, domain=DOMAIN)
                         discovery.address,
                         hex(mesh_uuid),
                     )
-                    if mesh_unique in current_addresses:
+                    if mesh_unique in current_ids:
                         continue
                     if mesh_unique not in self._discovered_zng_meshes:
                         self._discovered_zng_meshes[mesh_unique] = mesh_uuid
                     continue
 
                 if (
-                    discovery.address in current_addresses
-                    or discovery.address in self._discovered_net_devices
+                    discovery.address.upper() in current_addresses
+                    or discovery.address.upper() in network_addresses
                     or discovery.address in self._discovered_ble_devices
                     or (
                         model := UniledBleDevice.match_known_device(
@@ -875,9 +878,11 @@ class UniledConfigFlowHandler(UniledMeshHandler, flow.ConfigFlow, domain=DOMAIN)
                 discovery.device, discovery.advertisement
             )
         ) is not None:
-            await self.async_set_unique_id(
-                discovery.address, raise_on_progress=raise_on_progress
-            )
+            # Older Wi-Fi entries use lowercase MACs. Keep their entity IDs intact.
+            address = discovery.address.upper()
+            if any(uid and uid.upper() == address for uid in self._async_current_ids()):
+                raise AbortFlow("already_configured")
+            await self.async_set_unique_id(address, raise_on_progress=raise_on_progress)
             self._abort_if_unique_id_configured()
             self.context[CONF_TRANSPORT] = UNILED_TRANSPORT_BLE
             self.context[CONF_ADDRESS] = discovery.address

@@ -289,12 +289,12 @@ def async_update_entry_from_discovery(
     data_updates: dict[str, Any] = {}
     mac_address = device[ATTR_UL_MAC_ADDRESS]
     assert mac_address is not None
-    formatted_mac = dr.format_mac(mac_address)
+    formatted_mac = dr.format_mac(mac_address).upper()
     updates: dict[str, Any] = {}
 
     if not entry.unique_id or (
         allow_update_mac
-        and entry.unique_id != formatted_mac
+        and entry.unique_id.upper() != formatted_mac
         and UniledDevice.mac_matches_by_one(formatted_mac, entry.unique_id)
     ):
         updates["unique_id"] = formatted_mac

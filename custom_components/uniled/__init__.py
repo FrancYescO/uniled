@@ -219,7 +219,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         if entry.unique_id and (mac := discovery.get(ATTR_UL_MAC_ADDRESS)):
             mac = dr.format_mac(cast(str, mac))
-            if entry.unique_id != mac:
+            if entry.unique_id.upper() != mac.upper():
                 raise ConfigEntryNotReady(
                     f"Unexpected device found at {host}; Expected "
                     f"{entry.unique_id}, found "
