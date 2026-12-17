@@ -74,6 +74,7 @@ from .discovery import (
 )
 from .lib.ble.device import UNILED_TRANSPORT_BLE, UniledBleDevice, UniledBleModel
 from .lib.discovery import UNILED_DISCOVERY_SOURCE_DHCP, UniledDiscovery
+from .lib.hybrid import CONF_PREFERENCE, HYBRID_MODELS, WIFI_ONLY
 from .lib.net.device import UNILED_TRANSPORT_NET, UniledNetDevice
 from .lib.zng.cloud import MAGICHUE_DEFAULT_COUNTRY, MagicHue
 from .lib.zng.manager import (
@@ -261,6 +262,8 @@ class UniledOptionsFlowHandler(flow.OptionsFlowWithConfigEntry, UniledMeshHandle
                 if feature.attr in UNILED_OPTIONS_ATTRIBUTES:
                     config_options += 1
 
+        if not self.coordinator.device.available and self._supports_hybrid():
+            return await self.async_step_tune_comms()
         if config_options:
             return await self.async_step_conf_menu()
         return await self.async_step_tune_comms()
@@ -454,6 +457,13 @@ class UniledOptionsFlowHandler(flow.OptionsFlowWithConfigEntry, UniledMeshHandle
             return self.async_abort(reason="not_available")
         return self.async_create_entry(title="", data=self.options)
 
+    def _supports_hybrid(self) -> bool:
+        device = self.coordinator.device
+        return (
+            device.transport == UNILED_TRANSPORT_NET
+            and device.model_name in HYBRID_MODELS
+        )
+
     async def async_step_tune_comms(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -462,10 +472,26 @@ class UniledOptionsFlowHandler(flow.OptionsFlowWithConfigEntry, UniledMeshHandle
             data = self.options | user_input
             return self.async_create_entry(title="", data=data)
 
+        preference = {}
+        if self._supports_hybrid():
+            preference[
+                vol.Required(
+                    CONF_PREFERENCE,
+                    default=self.options.get(CONF_PREFERENCE, WIFI_ONLY),
+                )
+            ] = vol.In(
+                {
+                    WIFI_ONLY: "Wi-Fi only",
+                    UNILED_TRANSPORT_NET: "Prefer Wi-Fi, Bluetooth backup",
+                    UNILED_TRANSPORT_BLE: "Prefer Bluetooth, Wi-Fi backup",
+                }
+            )
+
         return self.async_show_form(
             step_id="tune_comms",
             data_schema=vol.Schema(
                 {
+                    **preference,
                     vol.Required(
                         CONF_RETRY_COUNT,
                         default=self.options.get(CONF_RETRY_COUNT, DEFAULT_RETRY_COUNT),

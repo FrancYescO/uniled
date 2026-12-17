@@ -240,10 +240,12 @@
       "tune_comms": {
         "title": "Tune Device Communications",
         "data": {
+          "transport_preference": "Connection preference (experimental)",
           "retry_count": "Retry Counter",
           "update_interval": "Polling interval"
         },
         "data_description": {
+          "transport_preference": "Switch on a failed status check. Retry the preferred connection after one minute. Bluetooth requires a connectable adapter or proxy.",
           "retry_count": "The number of retrys when attempting to communicate with a device.",
           "update_interval": "The interval in seconds between polling a device for status updates."
         }

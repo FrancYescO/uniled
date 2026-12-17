@@ -66,6 +66,7 @@ from .lib.ble.device import (
     close_stale_connections,
     get_device,
 )
+from .lib.hybrid import CONF_PREFERENCE, HYBRID_MODELS, HybridDevice
 from .lib.net.device import UNILED_TRANSPORT_NET, UniledNetDevice
 from .lib.zng.manager import (
     CONF_ZNG_ACTIVE_SCAN as CONF_ACTIVE_SCAN,
@@ -230,6 +231,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not uniled.model:
             raise ConfigEntryError(f"Could not resolve model for device {host}")
         uniled.discovery = discovery
+
+        if uniled.model_name in HYBRID_MODELS and entry.options.get(
+            CONF_PREFERENCE
+        ) in (UNILED_TRANSPORT_NET, UNILED_TRANSPORT_BLE):
+            address = dr.format_mac(discovery[ATTR_UL_MAC_ADDRESS]).upper()
+
+            def find_ble() -> UniledBleDevice | None:
+                info = bluetooth.async_last_service_info(
+                    hass, address, connectable=True
+                )
+                if info is None:
+                    return None
+                return UniledBleDevice(entry.options, info.device, info.advertisement)
+
+            uniled = HybridDevice(uniled, find_ble, entry.options)
 
     else:
         raise ConfigEntryError(

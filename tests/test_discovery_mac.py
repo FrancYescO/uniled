@@ -78,3 +78,23 @@ async def test_scan_prefers_wifi(handler, advertisement, monkeypatch):
     await handler.async_step_discover()
     assert handler._discovered_net_devices == {MAC.lower(): network}
     assert not handler._discovered_ble_devices
+
+
+@pytest.mark.parametrize(
+    "model,transport,enabled",
+    [("SP530E", "net", True), ("SP530E", "ble", False), ("SP531E", "net", False)],
+)
+async def test_connection_options(model, transport, enabled):
+    """Offer failover only on supported network entries and keep it opt-in."""
+    with patch.object(cf.flow, "report_usage"):
+        flow = cf.UniledOptionsFlowHandler(SimpleNamespace(options={}))
+    flow.coordinator = SimpleNamespace(
+        device=SimpleNamespace(model_name=model, transport=transport)
+    )
+    flow.async_show_form = Mock()
+    await flow.async_step_tune_comms()
+    schema = flow.async_show_form.call_args.kwargs["data_schema"]
+    assert (cf.CONF_PREFERENCE in schema({})) == enabled
+    if enabled:
+        assert schema({})[cf.CONF_PREFERENCE] == cf.WIFI_ONLY
+        assert schema({cf.CONF_PREFERENCE: "ble"})[cf.CONF_PREFERENCE] == "ble"

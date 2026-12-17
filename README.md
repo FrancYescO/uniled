@@ -97,6 +97,19 @@ first try using the applicable Android/IOS app and ensure the device name is set
 model then attempt adding the device into Home Assistant. If it still fails, enable debugging (see below) in Home Assistant, re-attempt adding the device, then open an issue attaching the debug log 
 output to assist with further invetigation.
 
+## Experimental Wi-Fi and Bluetooth failover
+
+For SP530E, SP538E, SP548E, SP539E and SP549E controllers configured over Wi-Fi,
+open **Configure → Tune Device Communications → Connection preference**.
+Wi-Fi only is the default. Choose either Wi-Fi or Bluetooth as the preferred
+connection to enable automatic failover. Bluetooth requires a connectable adapter
+or proxy and an advertisement with the same MAC address and model.
+
+If a status check fails, UniLED tries the other connection. After a minute on
+backup it checks the preferred connection again at the next poll. Writes use
+one connection. If a command fails, check the light's state before repeating it.
+The existing device and entity IDs stay in place.
+
 ## 🪲 Debugging
 
 SPTech controllers (including SP637E) retain their light controls when firmware
